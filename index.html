@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TxExplain — Solana transactions in plain language</title>
+<meta name="description" content="Paste a Solana transaction signature and get a plain-language explanation in English or Indonesian. Read-only, no wallet, no API key.">
+<style>
+  :root{
+    --bg:#0b0e14; --card:#141a26; --card2:#1a2233; --line:#26314a;
+    --text:#e8edf7; --muted:#93a1bb; --accent:#14f195; --accent2:#9945ff;
+    --ok:#14f195; --bad:#ff5c7a; --warn:#ffc24b; --chip:#1e2a42;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#2a1a4d 0,transparent 60%),radial-gradient(800px 500px at 0% 0%,#06382a 0,transparent 55%),var(--bg);color:var(--text);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh}
+  .wrap{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  h1{font-size:34px;margin:0;letter-spacing:-.5px}
+  h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:var(--muted);margin:6px 0 0;max-width:560px}
+  .lang{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .lang button{background:none;border:0;color:var(--muted);padding:8px 16px;font-weight:700;cursor:pointer;font-size:14px}
+  .lang button.on{background:linear-gradient(90deg,var(--accent),#7c5cff);color:#08130d}
+  .search{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  input[type=text]{flex:1;min-width:220px;background:#0d1220;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:13px 14px;font-size:15px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  input[type=text]:focus{outline:2px solid var(--accent2);border-color:transparent}
+  .go{background:linear-gradient(90deg,var(--accent),#7c5cff);border:0;color:#08130d;font-weight:800;padding:13px 22px;border-radius:10px;cursor:pointer;font-size:15px}
+  .go:disabled{opacity:.55;cursor:wait}
+  .hint{color:var(--muted);font-size:13px;margin-top:10px}
+  .examples{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .examples span{color:var(--muted);font-size:13px}
+  .chip{background:var(--chip);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13px;font-weight:600}
+  .chip:hover{border-color:var(--accent)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}
+  .status{display:flex;gap:14px;align-items:flex-start}
+  .badge{font-size:26px;line-height:1}
+  .headline{font-size:20px;font-weight:800;margin:0}
+  .sub{color:var(--muted);margin:4px 0 0;font-size:14px;word-break:break-all}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 0 10px}
+  h2:first-child{margin-top:0}
+  ul{margin:0;padding-left:20px}
+  li{margin:5px 0}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;word-break:break-all}
+  .pos{color:var(--ok);font-weight:700}.neg{color:var(--bad);font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .fact{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .fact .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  .fact .v{font-weight:800;font-size:15.5px;margin-top:2px;overflow-wrap:anywhere}
+  .errbox{background:#2a1220;border:1px solid #5c2340;border-radius:12px;padding:14px 16px}
+  .tipbox{background:#12261d;border:1px solid #1f4d38;border-radius:12px;padding:14px 16px}
+  .prog{display:inline-block;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:4px 11px;margin:0 6px 6px 0;font-size:13px;font-weight:600}
+  details{margin-top:14px}
+  summary{cursor:pointer;color:var(--muted);font-weight:700;font-size:14px}
+  pre{background:#0d1220;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:12px;max-height:320px;white-space:pre-wrap;word-break:break-all}
+  .sigitem{display:block;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 13px;margin:8px 0;cursor:pointer;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all}
+  .sigitem:hover{border-color:var(--accent)}
+  .sigitem .st-ok{color:var(--ok);font-weight:800}.sigitem .st-bad{color:var(--bad);font-weight:800}
+  .err-msg{color:var(--bad);font-weight:700}
+  .actions{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+  footer{color:var(--muted);font-size:13px;margin-top:34px;text-align:center}
+  a{color:var(--accent)}
+  @media(max-width:560px){h1{font-size:27px}.headline{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Tx<span class="grad">Explain</span></h1>
+      <p class="tag" id="tagline"></p>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="lang-en" type="button">EN</button>
+      <button id="lang-id" type="button">ID</button>
+    </div>
+  </header>
+
+  <div class="search">
+    <form class="row" id="form">
+      <input type="text" id="input" autocomplete="off" spellcheck="false">
+      <button class="go" id="go" type="submit"></button>
+    </form>
+    <div class="hint" id="hint"></div>
+    <div class="examples">
+      <span id="trylabel"></span>
+      <button class="chip" type="button" data-example="swap"></button>
+      <button class="chip" type="button" data-example="failed"></button>
+      <button class="chip" type="button" data-example="transfer"></button>
+    </div>
+  </div>
+
+  <div id="result"></div>
+
+  <footer id="footer"></footer>
+</div>
+
+<script id="core">
+"use strict";
+/* ================= TxExplain core logic (pure, testable in Node) ================= */
+
+var EXAMPLES = {
+  swap:     "45HrZBF7cALUNXPxAWusfiJLrTTqtFfFmT7kp2nBByqwcLSH4T3FehqaQAU8urKgq5hjUHnRBFE9ReRG3zi6CcUK",
+  failed:   "5zrx3QYq9TBPTmKUDtspwUaTv5QA3HinPjCytrTQNMFrWvVLo6XHMrnnsR1nsGmBoXA9CJvJzHosKSWLmjtafX2u",
+  transfer: "2YDpj8EPKf5WXMi2t29Pp2NGae58nYEKimgx57c8HAsoDertjNK7tG5AnQuvk6DNpDUjTUeZKai3DjDZC532Bwgt"
+};
+
+var KNOWN_PROGRAMS = {
+  "11111111111111111111111111111111": "System Program",
+  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": "SPL Token",
+  "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "Token-2022",
+  "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL": "Associated Token Account",
+  "ComputeBudget111111111111111111111111111111": "Compute Budget",
+  "AddressLookupTab1e1111111111111111111111111": "Address Lookup Table",
+  "BPFLoaderUpgradeab1e11111111111111111111111": "BPF Loader (program deploy/upgrade)",
+  "Stake11111111111111111111111111111111111111": "Stake Program",
+  "Vote111111111111111111111111111111111111111": "Vote Program",
+  "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr": "Memo Program",
+  "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4": "Jupiter Aggregator v6",
+  "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu": "Jupiter Perpetuals",
+  "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8": "Raydium AMM v4",
+  "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK": "Raydium CLMM",
+  "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C": "Raydium CPMM",
+  "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc": "Orca Whirlpool",
+  "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo": "Meteora DLMM",
+  "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P": "Pump.fun",
+  "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s": "Metaplex Token Metadata",
+  "MarBmsSgKXdrN1egZf5sqe1TMij9K1rChYNDJgjq7aD": "Marinade Staking",
+  "PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY": "Phoenix DEX",
+  "opnb2LAfJYbRMAHHvqjCwQxanZn7ReEHp1k81EohpZb": "OpenBook v2",
+  "dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH": "Drift Protocol",
+  "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD": "Kamino Lend"
+};
+
+var KNOWN_MINTS = {
+  "So11111111111111111111111111111111111111112": "SOL (wrapped)",
+  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "USDC",
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "USDT",
+  "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": "BONK",
+  "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": "JUP",
+  "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3": "PYTH",
+  "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R": "RAY",
+  "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE": "ORCA",
+  "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So": "mSOL",
+  "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": "JitoSOL",
+  "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm": "WIF",
+  "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr": "POPCAT",
+  "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij": "cbBTC"
+};
+
+/* Anchor framework errors (codes < 6000) — name + plain meaning EN/ID */
+var ANCHOR_ERRORS = {
+  100:["InstructionMissing","The program did not recognise the instruction it was called with.","Program tidak mengenali instruksi yang dipanggil."],
+  101:["InstructionFallbackNotFound","The program has no fallback handler for this instruction.","Program tidak punya handler cadangan untuk instruksi ini."],
+  102:["InstructionDidNotDeserialize","The instruction data could not be decoded — wrong or outdated client/IDL.","Data instruksi tidak bisa dibaca — klien/IDL salah atau kedaluwarsa."],
+  2000:["ConstraintMut","An account that must be writable was passed as read-only.","Akun yang harus bisa ditulis dikirim sebagai read-only."],
+  2001:["ConstraintHasOne","An account does not point to the expected related account.","Akun tidak menunjuk ke akun terkait yang diharapkan."],
+  2002:["ConstraintSigner","A required signer did not sign the transaction.","Penandatangan yang wajib tidak ikut menandatangani."],
+  2003:["ConstraintRaw","A custom constraint check in the program failed.","Pemeriksaan constraint khusus di program gagal."],
+  2004:["ConstraintOwner","An account is owned by the wrong program.","Akun dimiliki program yang salah."],
+  2005:["ConstraintRentExempt","An account is not rent-exempt (balance too low for its size).","Akun tidak rent-exempt (saldo terlalu kecil untuk ukurannya)."],
+  2006:["ConstraintSeeds","A PDA was derived with the wrong seeds.","PDA diturunkan dengan seeds yang salah."],
+  2007:["ConstraintExecutable","An account that must be an executable program is not.","Akun yang harus berupa program executable ternyata bukan."],
+  2008:["ConstraintState","An account is in the wrong state for this action.","Akun berada dalam state yang salah untuk aksi ini."],
+  2009:["ConstraintAssociated","The associated token account does not match the expected owner/mint.","Associated token account tidak cocok dengan owner/mint yang diharapkan."],
+  2010:["ConstraintAssociatedInit","The associated token account could not be initialised as expected.","Associated token account tidak bisa diinisialisasi seperti yang diharapkan."],
+  2011:["ConstraintClose","The account could not be closed to the given destination.","Akun tidak bisa ditutup ke tujuan yang diberikan."],
+  2012:["ConstraintAddress","An account address does not match the expected address.","Alamat akun tidak cocok dengan alamat yang diharapkan."],
+  2013:["ConstraintZero","An account that must be empty/zero is not.","Akun yang harus kosong/nol ternyata tidak."],
+  2014:["ConstraintTokenMint","The token account's mint does not match the expected mint.","Mint pada token account tidak cocok dengan mint yang diharapkan."],
+  2015:["ConstraintTokenOwner","The token account's owner does not match the expected owner.","Owner token account tidak cocok dengan owner yang diharapkan."],
+  2016:["ConstraintMintMintAuthority","The mint authority does not match.","Mint authority tidak cocok."],
+  2017:["ConstraintMintFreezeAuthority","The freeze authority does not match.","Freeze authority tidak cocok."],
+  2018:["ConstraintMintDecimals","The mint's decimals do not match the expected decimals.","Desimal mint tidak cocok dengan yang diharapkan."],
+  2019:["ConstraintSpace","The account space/size constraint failed.","Constraint ukuran/ruang akun gagal."],
+  3000:["AccountDiscriminatorAlreadySet","The account was already initialised.","Akun sudah pernah diinisialisasi."],
+  3001:["AccountDiscriminatorNotFound","The account has no discriminator — it is probably not initialised.","Akun tidak punya discriminator — kemungkinan belum diinisialisasi."],
+  3002:["AccountDiscriminatorMismatch","The account type does not match what the program expected.","Tipe akun tidak cocok dengan yang diharapkan program."],
+  3003:["AccountDidNotDeserialize","The account data could not be decoded.","Data akun tidak bisa dibaca."],
+  3006:["AccountNotMutable","An account that must be mutable was passed as read-only.","Akun yang harus mutable dikirim sebagai read-only."],
+  3007:["AccountOwnedByWrongProgram","The account is owned by a different program than expected.","Akun dimiliki program lain dari yang diharapkan."],
+  3008:["InvalidProgramId","The program ID does not match the expected program.","Program ID tidak cocok dengan program yang diharapkan."],
+  3010:["AccountNotSigner","An account that must sign did not sign.","Akun yang harus menandatangani tidak menandatangani."],
+  3011:["AccountNotSystemOwned","An account that must be owned by the System Program is not.","Akun yang harus dimiliki System Program ternyata tidak."],
+  3012:["AccountNotInitialized","The account is not initialised yet.","Akun belum diinisialisasi."],
+  3014:["AccountNotAssociatedTokenAccount","The account is not an associated token account.","Akun ini bukan associated token account."]
+};
+
+/* SPL Token program errors (custom codes 0–19 from Token program) */
+var SPL_TOKEN_ERRORS = {
+  0:["NotRentExempt","The account balance is too low to be rent-exempt.","Saldo akun terlalu kecil untuk rent-exempt."],
+  1:["InsufficientFunds","Not enough token balance for this transfer.","Saldo token tidak cukup untuk transfer ini."],
+  2:["InvalidMint","The mint account is invalid.","Akun mint tidak valid."],
+  3:["MintMismatch","The token accounts use different mints.","Token account memakai mint yang berbeda."],
+  4:["OwnerMismatch","The signer is not the owner of the token account.","Penandatangan bukan pemilik token account."],
+  5:["FixedSupply","The mint has a fixed supply and cannot mint more.","Mint ber-supply tetap, tidak bisa mint lagi."],
+  6:["AlreadyInUse","The account is already in use / already initialised.","Akun sudah dipakai / sudah diinisialisasi."],
+  9:["UninitializedState","The account is not initialised.","Akun belum diinisialisasi."],
+  13:["InvalidState","The account is in an invalid state for this operation.","Akun dalam state tidak valid untuk operasi ini."],
+  14:["Overflow","A number overflowed during the calculation.","Angka overflow saat perhitungan."],
+  17:["AccountFrozen","The token account is frozen by the freeze authority.","Token account dibekukan oleh freeze authority."],
+  18:["MintDecimalsMismatch","The decimals in the instruction do not match the mint.","Desimal di instruksi tidak cocok dengan mint."]
+};
+
+/* Program-specific custom errors we can name confidently */
+var PROGRAM_CUSTOM_ERRORS = {
+  "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4": {
+    6001:["SlippageToleranceExceeded","The price moved more than the allowed slippage before the swap executed, so Jupiter cancelled it to protect you. No tokens were swapped — only the network fee was paid.","Harga bergerak melebihi slippage yang diizinkan sebelum swap tereksekusi, jadi Jupiter membatalkannya untuk melindungimu. Tidak ada token yang tertukar — hanya fee jaringan yang terbayar."]
+  }
+};
+
+/* Runtime / transaction error names -> plain meaning */
+var RUNTIME_ERRORS = {
+  "AccountNotFound":["The transaction references an account that does not exist on-chain (often an unfunded wallet or a token account that was never created).","Transaksi merujuk akun yang tidak ada di on-chain (seringnya wallet belum didanai atau token account belum pernah dibuat)."],
+  "ProgramAccountNotFound":["The program being called does not exist at that address.","Program yang dipanggil tidak ada di alamat itu."],
+  "InsufficientFundsForFee":["The fee payer does not have enough SOL to pay the transaction fee.","Pembayar fee tidak punya cukup SOL untuk membayar fee transaksi."],
+  "InsufficientFundsForRent":["An account does not have enough SOL to cover rent for its size.","Sebuah akun tidak punya cukup SOL untuk menutup rent ukurannya."],
+  "BlockhashNotFound":["The transaction's blockhash expired before it landed — it was sent too late or the network was congested.","Blockhash transaksi kedaluwarsa sebelum masuk blok — dikirim terlambat atau jaringan padat."],
+  "AlreadyProcessed":["This exact transaction was already processed — a duplicate submission.","Transaksi yang sama persis sudah pernah diproses — pengiriman duplikat."],
+  "MissingRequiredSignature":["A required signature is missing.","Ada tanda tangan wajib yang hilang."],
+  "MissingSignatureForFee":["The fee payer did not sign the transaction.","Pembayar fee tidak menandatangani transaksi."],
+  "SignatureFailure":["A signature did not verify.","Sebuah tanda tangan gagal diverifikasi."],
+  "AccountInUse":["An account is already being processed by another transaction.","Sebuah akun sedang diproses transaksi lain."],
+  "AccountLoadedTwice":["The same account was loaded twice in one transaction.","Akun yang sama dimuat dua kali dalam satu transaksi."],
+  "InvalidAccountForFee":["The fee payer account cannot pay fees (wrong type or no SOL).","Akun pembayar fee tidak bisa membayar fee (tipe salah atau tidak ada SOL)."],
+  "AddressLookupTableNotFound":["An address lookup table referenced by the transaction does not exist.","Address lookup table yang dirujuk transaksi tidak ada."],
+  "UnbalancedTransaction":["The transaction's lamport balance does not add up — a program tried to create or destroy SOL.","Saldo lamport transaksi tidak seimbang — program mencoba membuat atau menghancurkan SOL."],
+  "InsufficientFunds":["An account does not have enough funds for this operation.","Sebuah akun tidak punya dana cukup untuk operasi ini."],
+  "InvalidAccountData":["An account's data is not in the format the program expected.","Data akun tidak dalam format yang diharapkan program."],
+  "InvalidInstructionData":["The instruction data sent to the program is malformed.","Data instruksi yang dikirim ke program rusak/salah format."],
+  "AccountDataTooSmall":["The account is too small to hold the data being written.","Akun terlalu kecil untuk data yang ditulis."],
+  "IncorrectProgramId":["The instruction was sent to the wrong program.","Instruksi dikirim ke program yang salah."],
+  "AccountAlreadyInitialized":["The account was already initialised.","Akun sudah pernah diinisialisasi."],
+  "UninitializedAccount":["The account is not initialised yet.","Akun belum diinisialisasi."],
+  "NotEnoughAccountKeys":["Not enough accounts were passed to the instruction.","Akun yang dikirim ke instruksi kurang."],
+  "IllegalOwner":["An account is owned by a program that is not allowed here.","Akun dimiliki program yang tidak diizinkan di sini."],
+  "AccountNotRentExempt":["An account's balance is too low to be rent-exempt.","Saldo akun terlalu kecil untuk rent-exempt."],
+  "ArithmeticOverflow":["A calculation overflowed (number too large).","Perhitungan overflow (angka terlalu besar)."],
+  "InvalidSeeds":["A PDA was derived with invalid seeds.","PDA diturunkan dengan seeds tidak valid."],
+  "MaxSeedLengthExceeded":["A PDA seed is longer than the 32-byte limit.","Seed PDA lebih panjang dari batas 32 byte."]
+};
+
+var STR = {
+  en:{
+    tagline:"Paste a Solana transaction signature — get a plain-language explanation. Read-only, no wallet, no API key.",
+    placeholder:"Transaction signature, wallet address, or error code (e.g. 0x1771)…",
+    explain:"Explain",
+    hint:"Signature = explain one transaction · Wallet address = list its latest transactions · Error code = decode it. Data comes live from a public Solana RPC.",
+    tryLabel:"Try an example:",
+    exSwap:"✅ Successful swap", exFailed:"❌ Failed swap (slippage)", exTransfer:"💸 Simple USDC transfer",
+    footer:"Built for the Superteam Vietnam Winter Challenge. Read-only: this page never connects a wallet or sends transactions. Explanations are best-effort — always verify on an explorer before acting.",
+    loading:"Fetching from Solana…",
+    success:"Transaction succeeded", failed:"Transaction failed",
+    headlineSwap:"Swap completed", headlineTransfer:"Transfer completed", headlineGeneric:"Transaction completed",
+    fee:"Network fee", slot:"Slot", time:"Time", signer:"Signed by", programs:"Programs involved",
+    whatHappened:"What happened", moneyMoved:"Money moved", details:"Details",
+    sent:"sent", received:"received", paidFeeOnly:"Only the network fee was paid; the intended action did not happen.",
+    solChange:"SOL balance changes", tokenChange:"Token balance changes",
+    whyFailed:"Why it failed", whatToDo:"What you can do",
+    ixFailed:"Instruction #", ixFailed2:"failed",
+    customError:"Custom program error", anchorNote:"Codes from 6000 up are the program's own custom errors (Anchor convention). Without the program's IDL we cannot name every code — check the logs below for an AnchorError line.",
+    logs:"Program logs", rawJson:"Raw transaction JSON",
+    notFound:"Transaction not found. It may be too old for this RPC, on another cluster (devnet?), or the signature is wrong.",
+    rpcError:"Could not reach the Solana RPC (rate limit or network). Wait a few seconds and try again.",
+    invalidInput:"That does not look like a signature, wallet address, or error code. Signatures are ~88 characters; addresses are 32–44.",
+    latestFor:"Latest transactions for", clickToExplain:"Click one to explain it:",
+    copySummary:"Copy summary", copied:"Copied!",
+    viewExplorer:"View on Solscan",
+    unknownProgram:"Unknown program", unknownToken:"Unknown token",
+    innerIx:"inner instructions (CPI calls)",
+    instructions:"top-level instructions",
+    computeUnits:"Compute units used",
+    errorDecodeTitle:"Error code decoded",
+    noNameForCode:"No known name for this code in our dictionary yet.",
+    tipSlippage:"Raise the slippage tolerance slightly (e.g. 0.5% → 1%) or retry when the price is calmer. For illiquid tokens, smaller trade size also helps.",
+    tipFunds:"Top up the wallet with a little SOL (for fees/rent) or check the token balance before retrying.",
+    tipBlockhash:"Just retry — the wallet/app will fetch a fresh blockhash. If it keeps happening, the network is congested; a small priority fee helps.",
+    tipAccountNotFound:"Check the address is correct and funded. If it is a token account, it may need to be created first (the receiving wallet may need a tiny amount of SOL for rent).",
+    tipGeneric:"Read the program logs below — the last lines usually name the exact reason. If you are the developer, reproduce it in simulation first so you do not pay fees for failures.",
+    tipAnchor:"If you are the developer: check the accounts you pass against the program's IDL — most Anchor constraint errors are a wrong, uninitialised, or read-only account.",
+    tipAlreadyProcessed:"Nothing to fix — check whether the original transaction already did what you wanted before sending again.",
+    transferLine:"{from} sent {amount} {asset} to {to}",
+    signerPaid:"The signer paid {amount} {asset}",
+    signerGot:"The signer received {amount} {asset}",
+    netForSigner:"Net effect for the signer",
+    otherWallets:"Other wallets in this transaction also moved funds (pools, routers, fee accounts) — see the full list below."
+  },
+  id:{
+    tagline:"Tempel signature transaksi Solana — dapat penjelasan bahasa sederhana. Read-only, tanpa wallet, tanpa API key.",
+    placeholder:"Signature transaksi, alamat wallet, atau kode error (mis. 0x1771)…",
+    explain:"Jelaskan",
+    hint:"Signature = jelaskan satu transaksi · Alamat wallet = daftar transaksi terakhirnya · Kode error = terjemahkan. Data diambil live dari RPC publik Solana.",
+    tryLabel:"Coba contoh:",
+    exSwap:"✅ Swap berhasil", exFailed:"❌ Swap gagal (slippage)", exTransfer:"💸 Transfer USDC sederhana",
+    footer:"Dibangun untuk Superteam Vietnam Winter Challenge. Read-only: halaman ini tidak pernah konek wallet atau mengirim transaksi. Penjelasan bersifat best-effort — selalu verifikasi di explorer sebelum bertindak.",
+    loading:"Mengambil data dari Solana…",
+    success:"Transaksi berhasil", failed:"Transaksi gagal",
+    headlineSwap:"Swap selesai", headlineTransfer:"Transfer selesai", headlineGeneric:"Transaksi selesai",
+    fee:"Fee jaringan", slot:"Slot", time:"Waktu", signer:"Ditandatangani oleh", programs:"Program yang terlibat",
+    whatHappened:"Apa yang terjadi", moneyMoved:"Uang yang berpindah", details:"Detail",
+    sent:"mengirim", received:"menerima", paidFeeOnly:"Hanya fee jaringan yang terbayar; aksi yang diinginkan tidak terjadi.",
+    solChange:"Perubahan saldo SOL", tokenChange:"Perubahan saldo token",
+    whyFailed:"Kenapa gagal", whatToDo:"Yang bisa kamu lakukan",
+    ixFailed:"Instruksi #", ixFailed2:"gagal",
+    customError:"Custom program error", anchorNote:"Kode mulai 6000 adalah error khusus milik program itu sendiri (konvensi Anchor). Tanpa IDL program, tidak semua kode bisa kami namai — cek log di bawah untuk baris AnchorError.",
+    logs:"Log program", rawJson:"JSON transaksi mentah",
+    notFound:"Transaksi tidak ditemukan. Mungkin terlalu lama untuk RPC ini, di cluster lain (devnet?), atau signature-nya salah.",
+    rpcError:"Tidak bisa menjangkau RPC Solana (rate limit atau jaringan). Tunggu beberapa detik lalu coba lagi.",
+    invalidInput:"Itu tidak terlihat seperti signature, alamat wallet, atau kode error. Signature ±88 karakter; alamat 32–44 karakter.",
+    latestFor:"Transaksi terakhir untuk", clickToExplain:"Klik salah satu untuk menjelaskannya:",
+    copySummary:"Salin ringkasan", copied:"Tersalin!",
+    viewExplorer:"Lihat di Solscan",
+    unknownProgram:"Program tidak dikenal", unknownToken:"Token tidak dikenal",
+    innerIx:"instruksi dalam (panggilan CPI)",
+    instructions:"instruksi tingkat atas",
+    computeUnits:"Compute unit terpakai",
+    errorDecodeTitle:"Kode error diterjemahkan",
+    noNameForCode:"Belum ada nama yang dikenal untuk kode ini di kamus kami.",
+    tipSlippage:"Naikkan toleransi slippage sedikit (mis. 0,5% → 1%) atau coba lagi saat harga lebih tenang. Untuk token likuiditas kecil, ukuran transaksi lebih kecil juga membantu.",
+    tipFunds:"Isi wallet dengan sedikit SOL (untuk fee/rent) atau cek saldo token sebelum mencoba lagi.",
+    tipBlockhash:"Coba lagi saja — wallet/aplikasi akan mengambil blockhash baru. Kalau terus terjadi, jaringan sedang padat; priority fee kecil membantu.",
+    tipAccountNotFound:"Pastikan alamatnya benar dan sudah didanai. Kalau itu token account, mungkin harus dibuat dulu (wallet penerima mungkin butuh sedikit SOL untuk rent).",
+    tipGeneric:"Baca log program di bawah — baris terakhir biasanya menyebut alasan persisnya. Kalau kamu developer-nya, reproduksi dulu di simulasi supaya tidak bayar fee untuk kegagalan.",
+    tipAnchor:"Kalau kamu developer-nya: cocokkan akun yang kamu kirim dengan IDL program — kebanyakan error constraint Anchor adalah akun yang salah, belum diinisialisasi, atau read-only.",
+    tipAlreadyProcessed:"Tidak ada yang perlu diperbaiki — cek dulu apakah transaksi aslinya sudah melakukan yang kamu mau sebelum mengirim lagi.",
+    transferLine:"{from} mengirim {amount} {asset} ke {to}",
+    signerPaid:"Penandatangan membayar {amount} {asset}",
+    signerGot:"Penandatangan menerima {amount} {asset}",
+    netForSigner:"Efek bersih untuk penandatangan",
+    otherWallets:"Wallet lain di transaksi ini juga memindahkan dana (pool, router, akun fee) — lihat daftar lengkap di bawah."
+  }
+};
+
+function shortAddr(a){ return a && a.length>12 ? a.slice(0,4)+"…"+a.slice(-4) : a; }
+function fmtNum(n){
+  if(n===null||n===undefined||isNaN(n)) return "0";
+  var abs=Math.abs(n);
+  var opts = abs!==0 && abs<0.0001 ? {maximumFractionDigits:9} : {maximumFractionDigits:6};
+  return n.toLocaleString("en-US",opts);
+}
+function programName(id,lang){
+  return KNOWN_PROGRAMS[id] || (STR[lang].unknownProgram+" "+shortAddr(id));
+}
+function mintName(mint,lang){
+  return KNOWN_MINTS[mint] || (STR[lang].unknownToken+" "+shortAddr(mint));
+}
+
+/* Decode a custom error code, optionally knowing which program raised it. */
+function decodeCustomError(code, programId, lang){
+  var li = lang==="id"?1:0;
+  if(programId && PROGRAM_CUSTOM_ERRORS[programId] && PROGRAM_CUSTOM_ERRORS[programId][code]){
+    var e=PROGRAM_CUSTOM_ERRORS[programId][code];
+    return {name:e[0], meaning:e[1+li], known:true, source:"program"};
+  }
+  if(ANCHOR_ERRORS[code]){
+    var a=ANCHOR_ERRORS[code];
+    return {name:a[0], meaning:a[1+li], known:true, source:"anchor"};
+  }
+  if(code>=0 && code<=19 && SPL_TOKEN_ERRORS[code]){
+    var s=SPL_TOKEN_ERRORS[code];
+    return {name:s[0], meaning:s[1+li], known:true, source:"spl-token-maybe",
+            note: lang==="id" ? "Kalau error ini dari SPL Token program." : "If this error came from the SPL Token program."};
+  }
+  if(code===6001){
+    return {name:"SlippageToleranceExceeded?", known:false, source:"maybe-jupiter",
+      meaning: lang==="id"
+        ? "Kalau error ini dari Jupiter, artinya harga bergerak melebihi slippage yang diizinkan dan swap dibatalkan untuk melindungimu. Program lain bisa memakai kode 6001 untuk arti berbeda — tempel signature transaksinya untuk kepastian."
+        : "If this error came from Jupiter, it means the price moved beyond the allowed slippage and the swap was cancelled to protect you. Other programs may use code 6001 differently — paste the transaction signature to be sure."};
+  }
+  return {name:null, meaning:STR[lang].noNameForCode, known:false, source:"unknown"};
+}
+
+function tipForError(decoded, errName, lang){
+  var t=STR[lang];
+  if(decoded && decoded.name==="SlippageToleranceExceeded") return t.tipSlippage;
+  if(errName==="BlockhashNotFound") return t.tipBlockhash;
+  if(errName==="AlreadyProcessed") return t.tipAlreadyProcessed;
+  if(errName==="AccountNotFound"||errName==="ProgramAccountNotFound") return t.tipAccountNotFound;
+  if(errName && /InsufficientFunds/.test(errName)) return t.tipFunds;
+  if(decoded && decoded.name==="InsufficientFunds") return t.tipFunds;
+  if(decoded && decoded.source==="anchor") return t.tipAnchor;
+  return t.tipGeneric;
+}
+
+/* Parse AnchorError lines from logs: "AnchorError occurred. Error Code: X. Error Number: N. Error Message: Y." */
+function parseAnchorLog(logs){
+  if(!logs) return null;
+  for(var i=0;i<logs.length;i++){
+    var m=logs[i].match(/AnchorError occurred\. Error Code: ([A-Za-z0-9_]+)\. Error Number: (\d+)\. Error Message: (.+?)\.?$/);
+    if(m) return {name:m[1], number:parseInt(m[2],10), message:m[3]};
+    var m2=logs[i].match(/Error Code: ([A-Za-z0-9_]+)\. Error Number: (\d+)/);
+    if(m2) return {name:m2[1], number:parseInt(m2[2],10), message:null};
+  }
+  return null;
+}
+
+/* Main explanation builder. tx = getTransaction jsonParsed result. */
+function explainTx(tx, signature, lang){
+  var t=STR[lang], li=lang==="id"?1:0;
+  var meta=tx.meta||{}, msg=(tx.transaction&&tx.transaction.message)||{};
+  var keys=msg.accountKeys||[];
+  var keyAt=function(i){ var k=keys[i]; return typeof k==="string"?k:(k&&k.pubkey); };
+  var signers=keys.filter(function(k){return k&&k.signer;}).map(function(k){return k.pubkey;});
+  var feeSol=(meta.fee||0)/1e9;
+  var failed=!!meta.err;
+
+  /* programs involved (top-level + inner) */
+  var progSet={}, progList=[];
+  function addProg(id){ if(id && !progSet[id]){progSet[id]=1;progList.push(id);} }
+  (msg.instructions||[]).forEach(function(ix){ addProg(ix.programId); });
+  (meta.innerInstructions||[]).forEach(function(g){ (g.instructions||[]).forEach(function(ix){ addProg(ix.programId); }); });
+
+  /* parsed transfers */
+  var balByAccount={};
+  (meta.preTokenBalances||[]).concat(meta.postTokenBalances||[]).forEach(function(x){
+    balByAccount[keyAt(x.accountIndex)]=x;
+  });
+  var transfers=[];
+  function scanIx(ix){
+    if(!ix.parsed) return;
+    var info=ix.parsed.info||{};
+    if(ix.program==="system" && ix.parsed.type==="transfer" && info.lamports>0){
+      transfers.push({from:info.source,to:info.destination,amount:info.lamports/1e9,asset:"SOL"});
+    }
+    if((ix.program==="spl-token"||ix.program==="spl-token-2022") &&
+       (ix.parsed.type==="transfer"||ix.parsed.type==="transferChecked")){
+      var amt = info.tokenAmount ? parseFloat(info.tokenAmount.uiAmountString||info.tokenAmount.uiAmount||0)
+                                 : null;
+      var mint = info.mint || null;
+      if(amt===null && info.amount!==undefined){
+        var bal = balByAccount[info.source] || balByAccount[info.destination];
+        if(bal){ mint = mint || bal.mint;
+          amt = parseFloat(info.amount) / Math.pow(10, bal.uiTokenAmount.decimals); }
+      }
+      transfers.push({from:info.authority||info.source,to:info.destination,amount:amt,
+                      asset: mint?mintName(mint,lang):"token", mint:mint,
+                      fromAccount:info.source,toAccount:info.destination});
+    }
+  }
+  (msg.instructions||[]).forEach(scanIx);
+  (meta.innerInstructions||[]).forEach(function(g){ (g.instructions||[]).forEach(scanIx); });
+
+  /* SOL balance changes */
+  var solChanges=[];
+  keys.forEach(function(k,i){
+    var pre=(meta.preBalances||[])[i], post=(meta.postBalances||[])[i];
+    if(pre===undefined||post===undefined) return;
+    var d=(post-pre)/1e9;
+    if(d!==0) solChanges.push({account:keyAt(i),delta:d});
+  });
+  solChanges.sort(function(a,b){return Math.abs(b.delta)-Math.abs(a.delta);});
+
+  /* token balance changes */
+  var preT={},postT={};
+  (meta.preTokenBalances||[]).forEach(function(x){preT[x.accountIndex]=x;});
+  (meta.postTokenBalances||[]).forEach(function(x){postT[x.accountIndex]=x;});
+  var tokenChanges=[];
+  var idxSet={};
+  Object.keys(preT).forEach(function(i){idxSet[i]=1;});
+  Object.keys(postT).forEach(function(i){idxSet[i]=1;});
+  Object.keys(idxSet).forEach(function(i){
+    var a=preT[i],b=postT[i],ref=b||a;
+    var d=((b&&b.uiTokenAmount.uiAmount)||0)-((a&&a.uiTokenAmount.uiAmount)||0);
+    if(d!==0) tokenChanges.push({account:keyAt(parseInt(i,10)),owner:ref.owner,mint:ref.mint,delta:d});
+  });
+  tokenChanges.sort(function(a,b){return Math.abs(b.delta)-Math.abs(a.delta);});
+
+  /* headline classification */
+  var isSwap = progList.some(function(p){return /Jupiter|Raydium|Orca|Meteora|Phoenix|OpenBook|Pump/.test(KNOWN_PROGRAMS[p]||"");});
+  var headline = failed ? t.failed : (isSwap ? t.headlineSwap : (transfers.length? t.headlineTransfer : t.headlineGeneric));
+
+  /* signer net effect lines */
+  var signerLines=[];
+  signers.forEach(function(s){
+    tokenChanges.filter(function(c){return c.owner===s;}).forEach(function(c){
+      signerLines.push((c.delta<0?t.signerPaid:t.signerGot)
+        .replace("{amount}",fmtNum(Math.abs(c.delta))).replace("{asset}",mintName(c.mint,lang)));
+    });
+    solChanges.filter(function(c){return c.account===s;}).forEach(function(c){
+      /* signer SOL change includes fee; only report if bigger than fee meaningfully */
+      var net=c.delta+feeSol;
+      if(Math.abs(net)>0.000001){
+        signerLines.push((net<0?t.signerPaid:t.signerGot)
+          .replace("{amount}",fmtNum(Math.abs(net))).replace("{asset}","SOL"));
+      }
+    });
+  });
+
+  /* error explanation */
+  var errorInfo=null;
+  if(failed){
+    var err=meta.err, ixIndex=null, inner=null, errName=null;
+    if(err && err.InstructionError){ ixIndex=err.InstructionError[0]; inner=err.InstructionError[1]; }
+    else if(typeof err==="string"){ errName=err; }
+    else if(err && typeof err==="object"){ errName=Object.keys(err)[0]; }
+    var failingProgram=null;
+    if(ixIndex!==null && msg.instructions && msg.instructions[ixIndex]) failingProgram=msg.instructions[ixIndex].programId;
+    var decoded=null, code=null;
+    if(inner && typeof inner==="object" && inner.Custom!==undefined){
+      code=inner.Custom;
+      decoded=decodeCustomError(code,failingProgram,lang);
+    } else if(typeof inner==="string"){
+      errName=inner;
+    }
+    var anchorLog=parseAnchorLog(meta.logMessages);
+    if(anchorLog && (!decoded || !decoded.known)){
+      decoded={name:anchorLog.name,meaning:anchorLog.message||"",known:true,source:"log"};
+      if(code===null) code=anchorLog.number;
+    }
+    var meaning=null;
+    if(decoded && decoded.meaning) meaning=decoded.meaning;
+    else if(errName && RUNTIME_ERRORS[errName]) meaning=RUNTIME_ERRORS[errName][li];
+    errorInfo={
+      ixIndex:ixIndex, code:code, hex: code!==null?("0x"+code.toString(16)) : null,
+      name:(decoded&&decoded.name)||errName||null,
+      meaning:meaning, decoded:decoded, errName:errName,
+      failingProgram:failingProgram,
+      tip:tipForError(decoded,errName,lang)
+    };
+  }
+
+  var innerCount=0;
+  (meta.innerInstructions||[]).forEach(function(g){innerCount+=(g.instructions||[]).length;});
+
+  return {
+    signature:signature, failed:failed, headline:headline,
+    slot:tx.slot, blockTime:tx.blockTime||null, feeSol:feeSol,
+    signers:signers, programs:progList.map(function(p){return {id:p,name:programName(p,lang)};}),
+    transfers:transfers, solChanges:solChanges, tokenChanges:tokenChanges,
+    signerLines:signerLines, error:errorInfo,
+    ixCount:(msg.instructions||[]).length, innerCount:innerCount,
+    computeUnits:meta.computeUnitsConsumed||null,
+    logs:meta.logMessages||[]
+  };
+}
+
+function classifyInput(raw){
+  var s=(raw||"").trim();
+  if(!s) return {type:"empty"};
+  var hex=s.match(/^(?:custom program error:?\s*)?0x([0-9a-fA-F]+)$/i);
+  if(hex) return {type:"errorcode", code:parseInt(hex[1],16)};
+  if(/^\d{1,7}$/.test(s)) return {type:"errorcode", code:parseInt(s,10)};
+  var logHex=s.match(/custom program error:?\s*0x([0-9a-fA-F]+)/i);
+  if(logHex) return {type:"errorcode", code:parseInt(logHex[1],16)};
+  if(/^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(s)) return {type:"signature", value:s};
+  if(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)) return {type:"address", value:s};
+  return {type:"invalid"};
+}
+
+if(typeof module!=="undefined" && module.exports){
+  module.exports={EXAMPLES:EXAMPLES,KNOWN_PROGRAMS:KNOWN_PROGRAMS,KNOWN_MINTS:KNOWN_MINTS,
+    STR:STR,explainTx:explainTx,decodeCustomError:decodeCustomError,classifyInput:classifyInput,
+    parseAnchorLog:parseAnchorLog,shortAddr:shortAddr,fmtNum:fmtNum,programName:programName,mintName:mintName};
+}
+</script>
+
+<script>
+"use strict";
+var RPC_ENDPOINTS=[
+  "https://api.mainnet-beta.solana.com",
+  "https://solana-rpc.publicnode.com"
+];
+var lang = localStorage.getItem("txexplain-lang") || (navigator.language||"en").toLowerCase().indexOf("id")===0 ? "id" : "en";
+if(localStorage.getItem("txexplain-lang")) lang=localStorage.getItem("txexplain-lang");
+var lastExplanation=null, lastRawTx=null;
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+
+async function rpc(method,params){
+  var lastErr=null;
+  for(var i=0;i<RPC_ENDPOINTS.length;i++){
+    try{
+      var r=await fetch(RPC_ENDPOINTS[i],{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({jsonrpc:"2.0",id:1,method:method,params:params})});
+      if(r.status===429){ lastErr=new Error("429"); continue; }
+      var j=await r.json();
+      if(j.error){ lastErr=new Error(j.error.message||"rpc"); continue; }
+      return j.result;
+    }catch(e){ lastErr=e; }
+  }
+  throw lastErr||new Error("rpc");
+}
+
+function applyLang(){
+  var t=STR[lang];
+  document.documentElement.lang=lang;
+  $("tagline").textContent=t.tagline;
+  $("input").placeholder=t.placeholder;
+  $("go").textContent=t.explain;
+  $("hint").textContent=t.hint;
+  $("trylabel").textContent=t.tryLabel;
+  document.querySelector('[data-example="swap"]').textContent=t.exSwap;
+  document.querySelector('[data-example="failed"]').textContent=t.exFailed;
+  document.querySelector('[data-example="transfer"]').textContent=t.exTransfer;
+  $("footer").textContent=t.footer;
+  $("lang-en").className=lang==="en"?"on":"";
+  $("lang-id").className=lang==="id"?"on":"";
+  localStorage.setItem("txexplain-lang",lang);
+  if(lastExplanation) renderExplanation(lastExplanation,lastRawTx);
+}
+
+function fact(k,v){return '<div class="fact"><div class="k">'+esc(k)+'</div><div class="v">'+esc(v)+'</div></div>';}
+
+function renderExplanation(ex,rawTx){
+  var t=STR[lang];
+  var h='<div class="card">';
+  h+='<div class="status"><div class="badge">'+(ex.failed?"❌":"✅")+'</div><div>';
+  h+='<p class="headline">'+esc(ex.headline)+'</p>';
+  h+='<p class="sub mono">'+esc(ex.signature)+'</p></div></div>';
+
+  h+='<h2>'+esc(t.details)+'</h2><div class="grid">';
+  h+=fact(t.fee,fmtNum(ex.feeSol)+" SOL");
+  if(ex.blockTime) h+=fact(t.time,new Date(ex.blockTime*1000).toLocaleString(lang==="id"?"id-ID":"en-GB"));
+  h+=fact(t.slot,String(ex.slot));
+  h+=fact(t.instructions,String(ex.ixCount)+(ex.innerCount?" + "+ex.innerCount+" "+t.innerIx:""));
+  if(ex.computeUnits) h+=fact(t.computeUnits,ex.computeUnits.toLocaleString("en-US"));
+  h+='</div>';
+  if(ex.signers.length) h+='<p style="margin:12px 0 0"><strong>'+esc(t.signer)+':</strong> <span class="mono">'+ex.signers.map(esc).join("<br>")+'</span></p>';
+
+  if(ex.failed && ex.error){
+    var e=ex.error;
+    h+='<h2>'+esc(t.whyFailed)+'</h2><div class="errbox">';
+    var title=[];
+    if(e.ixIndex!==null) title.push(t.ixFailed+(e.ixIndex+1)+" "+t.ixFailed2);
+    if(e.failingProgram) title.push(programName(e.failingProgram,lang));
+    if(title.length) h+='<p style="margin:0 0 6px"><strong>'+esc(title.join(" · "))+'</strong></p>';
+    if(e.code!==null) h+='<p class="mono" style="margin:0 0 6px">'+esc(t.customError)+': '+e.code+' ('+esc(e.hex)+')'+(e.name?' — <strong>'+esc(e.name)+'</strong>':'')+'</p>';
+    else if(e.name) h+='<p class="mono" style="margin:0 0 6px"><strong>'+esc(e.name)+'</strong></p>';
+    if(e.meaning) h+='<p style="margin:0">'+esc(e.meaning)+'</p>';
+    if(e.decoded && e.decoded.note) h+='<p style="margin:6px 0 0;color:var(--muted)">'+esc(e.decoded.note)+'</p>';
+    if(e.code!==null && e.code>=6000 && !(e.decoded&&e.decoded.known)) h+='<p style="margin:6px 0 0;color:var(--muted)">'+esc(t.anchorNote)+'</p>';
+    h+='<p style="margin:8px 0 0">'+esc(t.paidFeeOnly)+'</p></div>';
+    h+='<h2>'+esc(t.whatToDo)+'</h2><div class="tipbox">'+esc(e.tip)+'</div>';
+  }
+
+  if(!ex.failed){
+    h+='<h2>'+esc(t.whatHappened)+'</h2>';
+    if(ex.signerLines.length){
+      h+='<p style="margin:0 0 4px"><strong>'+esc(t.netForSigner)+':</strong></p><ul>';
+      ex.signerLines.forEach(function(l){h+='<li>'+esc(l)+'</li>';});
+      h+='</ul>';
+    }
+    var mainTransfers=ex.transfers.filter(function(tr){return tr.amount!==null&&tr.amount>0;}).slice(0,8);
+    if(mainTransfers.length){
+      h+='<ul style="margin-top:8px">';
+      mainTransfers.forEach(function(tr){
+        h+='<li>'+esc(t.transferLine.replace("{from}",shortAddr(tr.from||"?"))
+          .replace("{amount}",tr.amount===null?"?":fmtNum(tr.amount))
+          .replace("{asset}",tr.asset).replace("{to}",shortAddr(tr.to||"?")))+'</li>';
+      });
+      h+='</ul>';
+    }
+  }
+
+  if(ex.tokenChanges.length || ex.solChanges.length){
+    h+='<h2>'+esc(t.moneyMoved)+'</h2>';
+    if(ex.tokenChanges.length){
+      h+='<p style="margin:0 0 4px;color:var(--muted)">'+esc(t.tokenChange)+'</p><ul>';
+      ex.tokenChanges.slice(0,14).forEach(function(c){
+        h+='<li><span class="'+(c.delta>0?"pos":"neg")+'">'+(c.delta>0?"+":"")+fmtNum(c.delta)+' '+esc(mintName(c.mint,lang))+'</span> — <span class="mono">'+esc(shortAddr(c.owner||c.account||"?"))+'</span></li>';
+      });
+      h+='</ul>';
+    }
+    if(ex.solChanges.length){
+      h+='<p style="margin:10px 0 4px;color:var(--muted)">'+esc(t.solChange)+'</p><ul>';
+      ex.solChanges.slice(0,10).forEach(function(c){
+        h+='<li><span class="'+(c.delta>0?"pos":"neg")+'">'+(c.delta>0?"+":"")+fmtNum(c.delta)+' SOL</span> — <span class="mono">'+esc(shortAddr(c.account))+'</span></li>';
+      });
+      h+='</ul>';
+    }
+  }
+
+  h+='<h2>'+esc(t.programs)+'</h2><div>';
+  ex.programs.forEach(function(p){h+='<span class="prog" title="'+esc(p.id)+'">'+esc(p.name)+'</span>';});
+  h+='</div>';
+
+  if(ex.logs.length){
+    h+='<details><summary>'+esc(t.logs)+' ('+ex.logs.length+')</summary><pre>'+esc(ex.logs.join("\n"))+'</pre></details>';
+  }
+  if(rawTx){
+    h+='<details><summary>'+esc(t.rawJson)+'</summary><pre>'+esc(JSON.stringify(rawTx,null,1).slice(0,20000))+'</pre></details>';
+  }
+  h+='<div class="actions"><button class="chip" id="copyBtn" type="button">'+esc(t.copySummary)+'</button>';
+  h+='<a class="chip" style="text-decoration:none" target="_blank" rel="noopener" href="https://solscan.io/tx/'+encodeURIComponent(ex.signature)+'">'+esc(t.viewExplorer)+' ↗</a></div>';
+  h+='</div>';
+  $("result").innerHTML=h;
+  var btn=$("copyBtn");
+  if(btn) btn.onclick=function(){
+    var lines=[ex.headline,ex.signature,t.fee+": "+fmtNum(ex.feeSol)+" SOL"];
+    ex.signerLines.forEach(function(l){lines.push(l);});
+    if(ex.error&&ex.error.meaning) lines.push(t.whyFailed+": "+ex.error.meaning);
+    navigator.clipboard.writeText(lines.join("\n")).then(function(){btn.textContent=t.copied;});
+  };
+}
+
+function renderErrorCode(code){
+  var t=STR[lang];
+  var d=decodeCustomError(code,null,lang);
+  var h='<div class="card"><div class="status"><div class="badge">🔍</div><div>';
+  h+='<p class="headline">'+esc(t.errorDecodeTitle)+'</p>';
+  h+='<p class="sub mono">'+esc(t.customError)+': '+code+' (0x'+code.toString(16)+')'+(d.name?' — <strong>'+esc(d.name)+'</strong>':'')+'</p></div></div>';
+  h+='<div class="errbox" style="margin-top:16px"><p style="margin:0">'+esc(d.meaning)+'</p>';
+  if(d.note) h+='<p style="margin:6px 0 0;color:var(--muted)">'+esc(d.note)+'</p>';
+  if(code>=6000 && !d.known) h+='<p style="margin:6px 0 0;color:var(--muted)">'+esc(t.anchorNote)+'</p>';
+  h+='</div><h2>'+esc(t.whatToDo)+'</h2><div class="tipbox">'+esc(tipForError(d,null,lang))+'</div></div>';
+  $("result").innerHTML=h;
+  lastExplanation=null; lastRawTx=null;
+}
+
+function renderSigList(address,sigs){
+  var t=STR[lang];
+  var h='<div class="card"><p class="headline" style="font-size:18px">'+esc(t.latestFor)+'</p>';
+  h+='<p class="sub mono">'+esc(address)+'</p><p style="color:var(--muted)">'+esc(t.clickToExplain)+'</p>';
+  sigs.forEach(function(s){
+    var when=s.blockTime?new Date(s.blockTime*1000).toLocaleString(lang==="id"?"id-ID":"en-GB"):"";
+    h+='<button class="sigitem" type="button" data-sig="'+esc(s.signature)+'">'+
+       '<span class="'+(s.err?"st-bad":"st-ok")+'">'+(s.err?"❌":"✅")+'</span> '+esc(s.signature)+
+       (when?'<br><span style="color:var(--muted)">'+esc(when)+'</span>':'')+'</button>';
+  });
+  h+='</div>';
+  $("result").innerHTML=h;
+  lastExplanation=null; lastRawTx=null;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-sig]"),function(b){
+    b.onclick=function(){$("input").value=b.getAttribute("data-sig");run();};
+  });
+}
+
+function showMessage(msg,isError){
+  $("result").innerHTML='<div class="card"><p class="'+(isError?"err-msg":"")+'" style="margin:0">'+esc(msg)+'</p></div>';
+}
+
+async function run(){
+  var t=STR[lang];
+  var input=$("input").value;
+  var c=classifyInput(input);
+  if(c.type==="empty") return;
+  if(c.type==="invalid"){ showMessage(t.invalidInput,true); return; }
+  if(c.type==="errorcode"){ renderErrorCode(c.code); return; }
+  $("go").disabled=true;
+  showMessage(t.loading,false);
+  try{
+    if(c.type==="signature"){
+      var tx=await rpc("getTransaction",[c.value,{encoding:"jsonParsed",maxSupportedTransactionVersion:1}]);
+      if(!tx){ showMessage(t.notFound,true); return; }
+      lastRawTx=tx;
+      lastExplanation=explainTx(tx,c.value,lang);
+      renderExplanation(lastExplanation,tx);
+    }else if(c.type==="address"){
+      var sigs=await rpc("getSignaturesForAddress",[c.value,{limit:10}]);
+      if(!sigs||!sigs.length){ showMessage(t.notFound,true); return; }
+      renderSigList(c.value,sigs);
+    }
+  }catch(e){
+    showMessage(t.rpcError,true);
+  }finally{
+    $("go").disabled=false;
+  }
+}
+
+$("form").addEventListener("submit",function(ev){ev.preventDefault();run();});
+$("lang-en").onclick=function(){lang="en";applyLang();};
+$("lang-id").onclick=function(){lang="id";applyLang();};
+Array.prototype.forEach.call(document.querySelectorAll("[data-example]"),function(b){
+  b.onclick=function(){$("input").value=EXAMPLES[b.getAttribute("data-example")];run();};
+});
+applyLang();
+</script>
+</body>
+</html>
